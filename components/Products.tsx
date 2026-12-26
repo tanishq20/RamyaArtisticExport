@@ -15,7 +15,7 @@ export default function Products({ products, tools = true }: { products: Product
         <input type="search" placeholder="Search products" aria-label="Search products" value={q} onChange={e => setQ(e.target.value)} />
         <div className="row">{["All", ...new Set(products.map(p => p.cat))].map(c => <button key={c} aria-pressed={c === cat} onClick={() => setCat(c)}>{c} ({products.filter(p => c === "All" || p.cat === c).length})</button>)}</div>
       </>}
-      {tools && <div className="row"><button onClick={() => setRows(!rows)}>{rows ? "Grid view" : "List view"}</button><span role="status">{found.length} of {products.length} shown</span></div>}
+      {tools && <div className="row"><button onClick={() => setRows(!rows)}>{rows ? "Grid view" : "List view"}</button><span role="status">{found.length} of {products.length} categories shown</span></div>}
       <div className={rows ? "grid list" : "grid"} id="items" data-list={rows}>
         {found.map(p => (
           <article className="card" key={p.id}>

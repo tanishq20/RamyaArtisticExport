@@ -69,3 +69,6 @@ p,a,h1,h2,h3{overflow-wrap:anywhere}img{max-width:100%}button,.btn{min-height:44
 .split{align-items:start;margin-bottom:48px}.side{justify-content:flex-start;gap:14px}.side a{color:#fde293}
 #enq{scroll-margin-top:90px}
 header .btn{color:var(--gold);border-color:var(--gold);padding:8px 14px}
+.line{grid-template-columns:minmax(0,1fr) 96px auto;column-gap:12px}.line h3{margin:0;font-size:1.15rem}.line input{margin:0;height:44px}.line button{white-space:nowrap}.picked{margin-bottom:14px}
+@media(max-width:480px){.line{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}.line h3{grid-column:1/-1}}
+header .btn{display:inline-flex;align-items:center}

@@ -3,9 +3,14 @@ import { FormEvent, useEffect, useState } from "react";
 import { API } from "@/lib/api";
 import { useShortlist } from "./useShortlist";
 const FIELDS = [["name","Your name","text",80],["company","Company","text",100],["email","Email","email",120],["country","Country","text",60]] as const;
-export default function Enquiry({ names }: { names: Record<string, string> }) {
+export default function Enquiry({ names, shortlist = false }: { names: Record<string, string>; shortlist?: boolean }) {
   const { list, toggle, clear } = useShortlist(); const [qty, setQty] = useState<Record<string, string>>({}); const [msg, setMsg] = useState("");
-  useEffect(() => { setMsg(sessionStorage.getItem("ramya-note") || ""); }, []); const [status, setStatus] = useState(""); const [busy, setBusy] = useState(false);
+  const picked = list.filter(id => names[id]);
+  useEffect(() => {
+    setMsg(sessionStorage.getItem("ramya-note") || (shortlist ? "Please send me a quote for my shortlist." : ""));
+    try { setQty(JSON.parse(localStorage.getItem("ramya-qty") || "{}")); } catch {}
+  }, [shortlist]);
+  const setAmount = (id: string, v: string) => { const next = { ...qty, [id]: v }; setQty(next); try { localStorage.setItem("ramya-qty", JSON.stringify(next)); } catch {} }; const [status, setStatus] = useState(""); const [busy, setBusy] = useState(false);
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const form = e.currentTarget;
     const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
@@ -23,14 +28,31 @@ export default function Enquiry({ names }: { names: Record<string, string> }) {
     } catch { setStatus("We could not confirm that it arrived. Please try again or call us."); }
     setBusy(false);
   }
-  return (
+  const form = (
     <form onSubmit={send} id="enq">
       {FIELDS.map(([n, label, type, max]) => <label key={n}>{label}<input name={n} type={type} maxLength={max} required={n !== "company"} /></label>)}
-      {list.filter(id => names[id]).map(id => <div className="line" key={id}><h3>{names[id]}</h3><input type="number" min={1} placeholder="Qty" aria-label={"Quantity of " + names[id]} value={qty[id] || ""} onChange={e => setQty({ ...qty, [id]: e.target.value })} /><button type="button" onClick={() => toggle(id)}>Remove</button></div>)}
+      {!shortlist && picked.length > 0 && <p className="picked">Shortlisted: {picked.map(id => names[id]).join(", ")}. <a href="/shortlist">Edit shortlist</a></p>}
       <label>Requirement and quantities<textarea name="msg" value={msg} onChange={e => setMsg(e.target.value)} rows={6} maxLength={2500} required /></label>
       <input name="website" hidden tabIndex={-1} autoComplete="off" />
       <div className="row"><button className="solid" disabled={busy}>Send enquiry</button><button value="wa">Send on WhatsApp</button><a href="/track">Track an earlier enquiry</a></div>
       <p role="status">{status}</p>
     </form>
+  );
+  if (!shortlist) return form;
+  if (!picked.length && !status) return <><p>Your shortlist is empty. Add products to request a quote.</p><a className="btn solid" href="/products">Browse products</a></>;
+  return (
+    <div className="split">
+      <div>
+        {picked.map(id => (
+          <div className="line" key={id}>
+            <h3>{names[id]}</h3>
+            <input type="number" min={1} placeholder="Qty" aria-label={"Quantity of " + names[id]} value={qty[id] || ""} onChange={e => setAmount(id, e.target.value)} />
+            <button type="button" onClick={() => toggle(id)}>Remove</button>
+          </div>
+        ))}
+        <p><a href="/products">Add more products</a></p>
+      </div>
+      {form}
+    </div>
   );
 }
