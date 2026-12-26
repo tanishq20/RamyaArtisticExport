@@ -28,7 +28,7 @@ export default function Admin() {
   const load = () => run("Loading...", async () => { const r = await call("adminGet"); if (!dirty) setData({ products: PRODUCTS, ...r.content }); setEnq(r.enquiries); setStatuses(r.statuses); });
   const loader = busy && <div id="load"><i />{busy}</div>;
 
-  if (!data) return <>{loader}<form id="login" className="card" onSubmit={(e: FormEvent) => { e.preventDefault(); load(); }}><h1>Ramya Admin</h1><label>Password<input type="password" required value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main">Sign in</button><p role="status">{note}</p></form></>;
+  if (!data) return <>{loader}<form id="login" className="card" onSubmit={(e: FormEvent) => { e.preventDefault(); load(); }}><h1>Ramya's Admin</h1><label>Password<input type="password" required value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main">Sign in</button><p role="status">{note}</p></form></>;
 
   const products = data.products ?? [];
   const change = (patch: Content) => { setData({ ...data, ...patch }); setDirty(true); };
@@ -49,7 +49,7 @@ export default function Admin() {
   const stats: [number, string][] = [[enq.length, "Recent enquiries"], [enq.filter(q => q.status === "Received").length, "Waiting for review"], [products.filter(p => !p.hidden).length, "Live products"], [products.filter(p => !p.photos?.length).length, "Without photos"]];
 
   return <div id="app">{loader}
-    <nav><b>Ramya Admin</b>{TABS.map(t => <button key={t} aria-pressed={t === tab} onClick={() => { setTab(t); setQuery(""); }}>{t}</button>)}<button onClick={() => location.reload()}>Sign out</button></nav>
+    <nav><b>Ramya's Admin</b>{TABS.map(t => <button key={t} aria-pressed={t === tab} onClick={() => { setTab(t); setQuery(""); }}>{t}</button>)}<button onClick={() => location.reload()}>Sign out</button></nav>
     <div><header><h2>{tab}</h2>{dirty && <span className="tag">Unsaved changes</span>}<button onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" onClick={() => run("Publishing...", async () => { await call("save", { content: data }); setDirty(false); setNote("Published."); })}>Publish</button></header>
       <main>
         {note && <p id="toast" role="status" onClick={() => setNote("")}>{note}</p>}
