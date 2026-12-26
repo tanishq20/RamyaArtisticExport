@@ -24,7 +24,7 @@ export default function Enquiry({ names }: { names: Record<string, string> }) {
     setBusy(false);
   }
   return (
-    <form onSubmit={send}>
+    <form onSubmit={send} id="enq">
       {FIELDS.map(([n, label, type, max]) => <label key={n}>{label}<input name={n} type={type} maxLength={max} required={n !== "company"} /></label>)}
       {list.filter(id => names[id]).map(id => <div className="line" key={id}><h3>{names[id]}</h3><input type="number" min={1} placeholder="Qty" aria-label={"Quantity of " + names[id]} value={qty[id] || ""} onChange={e => setQty({ ...qty, [id]: e.target.value })} /><button type="button" onClick={() => toggle(id)}>Remove</button></div>)}
       <label>Requirement and quantities<textarea name="msg" value={msg} onChange={e => setMsg(e.target.value)} rows={6} maxLength={2500} required /></label>
