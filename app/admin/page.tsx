@@ -68,7 +68,7 @@ export default function Admin() {
   }, [signedIn]);
   const feedback: ReactNode = <>{busy && <div className="progress" role="progressbar" aria-label="Working" />}{toast && <div className="toast" role="status">{toast}</div>}</>;
 
-  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
+  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya’s Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
 
   const products = data.products ?? [];
   const change = (patch: Content) => { setData(d => ({ ...d, ...patch })); setDirty(true); };
@@ -90,7 +90,7 @@ export default function Admin() {
   const search = <input type="search" placeholder={"Search " + tab.toLowerCase()} aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />;
 
   return <div className="shell">{feedback}
-    <nav className="side"><b>Ramya Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<button className="out" onClick={() => location.reload()}>Sign out</button></nav>
+    <nav className="side"><b>Ramya’s Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<button className="out" onClick={() => location.reload()}>Sign out</button></nav>
     <div>
       <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button></header>
       <main className="page" key={tab}>
