@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Loader from "./Loader";
+import { STEPS } from "@/lib/company";
 import { API } from "@/lib/api";
 export function Custom({ materials }: { materials: string[] }) {
   const router = useRouter();
@@ -12,7 +13,6 @@ export function Custom({ materials }: { materials: string[] }) {
     <button className="solid">Continue to enquiry</button>
   </form>;
 }
-const STEPS = ["Received","Under review","Quote sent","Confirmed","In production","Shipped"];
 export function Track() {
   const [r, setR] = useState<{ status?: string; note?: string; updated?: string; error?: string }>({}); const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<{ ref?: string; email?: string }>({});

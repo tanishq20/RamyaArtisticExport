@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import { whatsapp } from "@/lib/company";
 import { API } from "@/lib/api";
 import Loader from "./Loader";
 import { useShortlist } from "./useShortlist";
@@ -20,7 +21,7 @@ export default function Enquiry({ names, shortlist = false }: { names: Record<st
     const chosen = list.filter(id => names[id]).map(id => names[id] + (qty[id] ? ` x ${qty[id]}` : ""));
     if (chosen.length) d.msg += `\n\nProducts:\n${chosen.join("\n")}`;
     if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "wa") {
-      window.open("https://wa.me/919891418062?text=" + encodeURIComponent(`Name: ${d.name}\nEmail: ${d.email}\nCountry: ${d.country}\n\n${d.msg}`), "_blank", "noopener");
+      window.open(whatsapp(`Name: ${d.name}\nEmail: ${d.email}\nCountry: ${d.country}\n\n${d.msg}`), "_blank", "noopener");
       setStatus("Press send in WhatsApp to deliver it."); return;
     }
     setBusy(true); setStatus("Sending...");

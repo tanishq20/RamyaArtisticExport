@@ -1,14 +1,18 @@
 "use client";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { API } from "@/lib/api";
+import { MATERIALS, PAGES } from "@/lib/company";
+import { PAGES as INFO } from "@/lib/pages";
 import { PRODUCTS, type Content, type Product } from "@/lib/content";
 
 type Enq = Record<"ref"|"date"|"name"|"company"|"email"|"country"|"msg"|"status"|"note", string>;
 type Ask = { text: string; yes: () => void } | null;
 const TABS = ["Dashboard","Enquiries","Products","Content","Settings"];
-const PAGES = [["about","About us"],["products","Products"],["custom","Custom orders"],["infrastructure","Infrastructure"],["quality","Quality"],["fairs","Fairs"],["markets","Buyers"]];
-const TABLES = [["fairs","Fairs and exhibitions",["Name","Place","Date","Booth"]],["about","About tiles (empty keeps the standard ones)",["Title","Text"]],["quality","Quality steps (empty keeps the standard ones)",["Title","Text"]],["company","Company details",["Label","Number or value"]]] as const;
+const ICONS = ["M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", "M4 6h16v12H4zM4 7l8 6 8-6", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", "M6 3h9l4 4v14H6zM9 12h7M9 16h7", "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"];
+const TABLES = [["fairs","Fairs and exhibitions",["Name","Place","Date","Booth"]],["about","About tiles (remove all rows to use the standard ones)",["Title","Text"]],["quality","Quality steps (remove all rows to use the standard ones)",["Title","Text"]],["company","Company details",["Label","Number or value"]]] as const;
 const NOTES = ["We are preparing your quotation.","Please share your required quantity and delivery country.","Your sample is ready for approval."];
+const KEY = "ramya-session";
+const POWER = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0" /></svg>;
 const save = (name: string, text: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); };
 const modal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
 
@@ -41,11 +45,21 @@ export default function Admin() {
   const [tab, setTab] = useState(TABS[0]); const [busy, setBusy] = useState(false); const [toast, setToast] = useState("");
   const [query, setQuery] = useState(""); const [filter, setFilter] = useState("All"); const [picked, setPicked] = useState("");
   const [edit, setEdit] = useState(""); const [sel, setSel] = useState<string[]>([]); const [drag, setDrag] = useState("");
+  const [restoring, setRestoring] = useState(true);
+  const [palette, setPalette] = useState(false); const [term, setTerm] = useState("");
   const [dirty, setDirty] = useState(false); const [ask, setAsk] = useState<Ask>(null);
 
-  async function call(action: string, more = {}) { const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ action, pw, ...more }) })).json(); if (!r.ok) throw Error(r.error); return r; }
+  // The browser keeps a temporary session token for this tab, never the password
+  async function call(action: string, more = {}): Promise<any> {
+    const token = sessionStorage.getItem(KEY);
+    const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ action, ...(token ? { token } : { pw }), ...more }) })).json();
+    if (r.ok) { if (r.token) sessionStorage.setItem(KEY, r.token); return r; }
+    if (token && String(r.error).startsWith("Session expired")) { sessionStorage.removeItem(KEY); if (pw) return call(action, more); if (!dirty) setData(null); }
+    throw Error(r.error);
+  }
   async function run(fn: () => Promise<string | void>) { setBusy(true); setToast(""); try { setToast((await fn()) || ""); } catch (e) { setToast((e as Error).message || "Could not connect."); } setBusy(false); }
-  const load = () => run(async () => { const r = await call("adminGet"); if (!dirty) setData({ products: PRODUCTS, ...r.content }); setEnq(r.enquiries); setStatuses(r.statuses); });
+  const load = () => run(async () => { const r = await call("adminGet"); const c: Content = r.content;
+    if (!dirty) setData({ ...c, products: c.products ?? PRODUCTS, materials: c.materials?.length ? c.materials : MATERIALS, about: c.about?.length ? c.about : INFO.about[1], quality: c.quality?.length ? c.quality : INFO.quality[1] }); setEnq(r.enquiries); setStatuses(r.statuses); });
   const publish = () => run(async () => {
     const clean = { ...data! }; TABLES.forEach(([k]) => { clean[k] = clean[k]?.filter(r => r[0]?.trim()); });
     await call("save", { content: clean }); setDirty(false); return "Published. The website updates in about a minute.";
@@ -53,10 +67,20 @@ export default function Admin() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 5000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
-    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s" && data) { e.preventDefault(); if (dirty && !busy) publish(); } };
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "k" && data) { e.preventDefault(); setTerm(""); setPalette(true); } if ((e.metaKey || e.ctrlKey) && e.key === "s" && data) { e.preventDefault(); if (dirty && !busy) publish(); } };
     addEventListener("beforeunload", leave); addEventListener("keydown", key);
     return () => { removeEventListener("beforeunload", leave); removeEventListener("keydown", key); };
   });
+  // stay signed in after a refresh
+  useEffect(() => {
+    if (!sessionStorage.getItem(KEY)) { setRestoring(false); return; }
+    load().finally(() => setRestoring(false));
+  }, []);
+  const signOut = () => setAsk({ text: dirty ? "Sign out? Unsaved changes will be lost." : "Sign out of the admin?", yes: async () => {
+    setDirty(false); setBusy(true);
+    try { await call("logout"); } catch {}
+    sessionStorage.removeItem(KEY); location.reload();
+  } });
   // check for new enquiries every minute
   const signedIn = !!data;
   useEffect(() => {
@@ -68,6 +92,7 @@ export default function Admin() {
   }, [signedIn]);
   const feedback: ReactNode = <>{busy && <div className="progress" role="progressbar" aria-label="Working" />}{toast && <div className="toast" role="status">{toast}</div>}</>;
 
+  if (!data && restoring) return <div className="login"><div className="progress" /><p style={{ color: "#fff" }}>Opening your admin...</p></div>;
   if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya’s Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
 
   const products = data.products ?? [];
@@ -87,17 +112,31 @@ export default function Admin() {
   const upload = (p: Product, file?: File) => { if (!file?.type.startsWith("image/")) return; if ((p.photos?.length ?? 0) >= 4) { setToast("Remove a photo first."); return; }
     run(async () => { const bm = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; c.getContext("2d")!.drawImage(bm, 0, 0, c.width, c.height); const r = await call("upload", { image: c.toDataURL("image/jpeg", 0.82) }); setProduct(p.id, { photos: [...(p.photos ?? []), r.url] }); return "Photo added. Publish to show it."; }); };
   const bulk = (hidden: boolean) => { setProducts(products.map(p => sel.includes(p.id) ? { ...p, hidden } : p)); setSel([]); };
+  const commands: [string, () => void][] = [
+    ...TABS.map(t => ["Go to " + t, () => go(t)] as [string, () => void]),
+    ["Add product", () => { go("Products"); create(); }],
+    ...(dirty ? [["Publish changes", publish] as [string, () => void]] : []),
+    ...enq.map(q => [`Enquiry ${q.ref} · ${q.name}`, () => { go("Enquiries"); setPicked(q.ref); }] as [string, () => void]),
+    ...products.map(p => ["Edit " + p.name, () => { go("Products"); setEdit(p.id); }] as [string, () => void]),
+  ];
+  const found = commands.filter(c => c[0].toLowerCase().includes(term.toLowerCase())).slice(0, 8);
+  const todo: [string, () => void][] = [
+    ...(waiting ? [[`Review ${waiting} new ${waiting === 1 ? "enquiry" : "enquiries"}`, () => go("Enquiries", "Received")] as [string, () => void]] : []),
+    ...(noPhoto ? [[`Add photos to ${noPhoto} ${noPhoto === 1 ? "product" : "products"}`, () => go("Products")] as [string, () => void]] : []),
+    ...(dirty ? [["Publish your unsaved changes", publish] as [string, () => void]] : []),
+  ];
   const search = <input type="search" placeholder={"Search " + tab.toLowerCase()} aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />;
 
   return <div className="shell">{feedback}
-    <nav className="side"><b>Ramya’s Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<button className="out" onClick={() => location.reload()}>Sign out</button></nav>
+    <nav className="side"><b>Ramya’s Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[TABS.indexOf(t)]} /></svg>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<div className="account"><span className="avatar">R</span><div>Admin<small>● Signed in</small></div><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></div></nav>
     <div>
-      <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button></header>
+      <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button onClick={() => { setTerm(""); setPalette(true); }}>Search (Ctrl K)</button><button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></header>
       <main className="page" key={tab}>
         {tab === "Dashboard" && <>
+          <div className="card"><h2>Needs your attention</h2><div className="items">{todo.map(([label, act]) => <button className="item" key={label} onClick={act}>{label} →</button>)}{!todo.length && <p className="muted">You are all caught up.</p>}</div></div>
           <div className="kpis">{([[waiting,"Waiting for review","Enquiries","Received"],[enq.length,"Recent enquiries","Enquiries","All"],[products.filter(p => !p.hidden).length,"Live products","Products","All"],[noPhoto,"Products without photos","Products","All"]] as const).map(([n, label, t, f]) => <button key={label} onClick={() => go(t, f)}><b>{n}</b>{label}</button>)}</div>
           <div className="card"><h2>Pipeline</h2><div className="row">{statuses.map(s => <button key={s} onClick={() => go("Enquiries", s)}>{s} <span className="badge">{enq.filter(q => q.status === s).length}</span></button>)}</div></div>
-          <div className="kpis">{([["Most requested products", products.map(p => [p.name, enq.filter(q => q.msg.includes(p.name)).length] as const)], ["Top countries", [...new Set(enq.map(q => q.country.trim()).filter(Boolean))].map(c => [c, enq.filter(q => q.country.trim() === c).length] as const)]] as const).map(([title, rows]) => <div className="card" key={title}><h2>{title}</h2>{[...rows].filter(r => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => <div key={n}>{n} <b className="badge">{v}</b><div className="meter" style={{ width: `${(v / enq.length) * 100}%` }} /></div>)}{!rows.some(r => r[1]) && <p className="muted">No data yet.</p>}</div>)}</div>
+          <div className="kpis">{([["Most requested products", products.map(p => [p.name, enq.filter(q => q.msg.includes(p.name)).length] as const)], ["Top countries", [...new Set(enq.map(q => q.country.trim()).filter(Boolean))].map(c => [c, enq.filter(q => q.country.trim() === c).length] as const)]] as const).map(([title, rows]) => <div className="card" key={title}><h2>{title}</h2>{[...rows].filter(r => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => <div key={n}><div className="stat-row"><span>{n}</span><b className="badge">{v}</b></div><div className="meter" style={{ width: `${(v / enq.length) * 100}%` }} /></div>)}{!rows.some(r => r[1]) && <p className="muted">No data yet.</p>}</div>)}</div>
           <div className="card"><h2>Latest enquiries</h2><div className="items">{enq.slice(0, 5).map(q => <button className="item" key={q.ref} onClick={() => { go("Enquiries"); setPicked(q.ref); }}>{q.name} <span className="chip">{q.status}</span><small>{q.ref} · {q.date} · {q.country}</small></button>)}{!enq.length && <p className="muted">No enquiries yet.</p>}</div></div>
         </>}
         {tab === "Enquiries" && <>
@@ -130,7 +169,7 @@ export default function Admin() {
             <button onClick={() => change({ [k]: [...rows, cols.map(() => "")] })}>Add row</button></div>; })}
         </>}
         {tab === "Settings" && <>
-          <div className="card"><h2>Pages on your website</h2>{PAGES.map(([k, n]) => <label className="row" key={k}><input type="checkbox" checked={!data.hiddenPages?.includes(k)} onChange={e => change({ hiddenPages: e.target.checked ? data.hiddenPages?.filter(x => x !== k) : [...(data.hiddenPages ?? []), k] })} />{n}</label>)}</div>
+          <div className="card"><h2>Pages on your website</h2>{PAGES.filter(p => p.key && p.key !== "contact").map(({ key: k, label: n }) => <label className="row" key={k}><input type="checkbox" checked={!data.hiddenPages?.includes(k)} onChange={e => change({ hiddenPages: e.target.checked ? data.hiddenPages?.filter(x => x !== k) : [...(data.hiddenPages ?? []), k] })} />{n}</label>)}</div>
           <div className="card"><h2>Backup</h2><button onClick={() => save("ramya-backup.json", JSON.stringify(data))}>Download backup</button><br /><br /><label>Restore from a backup file<input type="file" accept=".json" onChange={async e => { try { const c = JSON.parse(await e.target.files![0].text()); if (!Array.isArray(c.products)) throw Error(); setData(c); setDirty(true); setToast("Restored. Publish to apply."); } catch { setToast("That is not a website backup."); } }} /></label></div>
         </>}
       </main>
@@ -142,6 +181,10 @@ export default function Admin() {
       <div className="row bar photos">{editing.photos?.map((u, i) => <div key={u}><img src={u} alt="" />{i ? <button onClick={() => setProduct(editing.id, { photos: [u, ...editing.photos!.filter(x => x !== u)] })}>Make main</button> : <span className="chip">Main</span>} <button aria-label="Remove photo" onClick={() => setProduct(editing.id, { photos: editing.photos!.filter(x => x !== u) })}>✕</button></div>)}</div>
       <label className="drop" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); upload(editing, e.dataTransfer.files[0]); }}>{busy ? "Uploading..." : "Drop a photo here, or tap to choose (up to 4)"}<input type="file" accept="image/*" disabled={busy} onChange={e => { upload(editing, e.target.files?.[0]); e.target.value = ""; }} /></label>
       {toast && <p role="status">{toast}</p>}
+    </dialog>}
+    {palette && <dialog className="palette" ref={modal} onClose={() => setPalette(false)}>
+      <form onSubmit={e => { e.preventDefault(); setPalette(false); found[0]?.[1](); }}><input autoFocus aria-label="Search commands" placeholder="Search pages, products, enquiries..." value={term} onChange={e => setTerm(e.target.value)} /></form>
+      <div className="items">{found.map(([label, act]) => <button className="item" key={label} onClick={() => { setPalette(false); act(); }}>{label}</button>)}</div>
     </dialog>}
     {ask && <dialog className="ask" ref={modal} onClose={() => setAsk(null)}><p className="bar">{ask.text}</p><div className="row"><button className="main" onClick={() => { ask.yes(); setAsk(null); }}>Confirm</button><button onClick={() => setAsk(null)}>Cancel</button></div></dialog>}
   </div>;

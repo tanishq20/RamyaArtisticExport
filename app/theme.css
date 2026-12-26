@@ -1,0 +1,2 @@
+:root{--bg:#fbfcfc;--card:#fff;--ink:#102f3a;--mute:#4d666f;--line:#d5e2e5;--teal:#135f7a;--deep:#064558;--gold:#fde293;--accent:#135f7a;--body:Figtree,system-ui,sans-serif;--display:Marcellus,Georgia,serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#07222c;--card:#0c2f3c;--ink:#eef6f7;--mute:#a9c3cb;--line:#1d4a5a;--accent:#fde293;color-scheme:dark}}
