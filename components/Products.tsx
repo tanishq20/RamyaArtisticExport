@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Product } from "@/lib/content";
 import { useShortlist } from "./useShortlist";
 export default function Products({ products, tools = true }: { products: Product[]; tools?: boolean }) {
@@ -7,6 +7,12 @@ export default function Products({ products, tools = true }: { products: Product
   const [rows, setRows] = useState(false); const [open, setOpen] = useState<Product | null>(null); const [shot, setShot] = useState(0);
   const src = (p: Product, i = 0) => p.photos?.[i] ?? `/images/${p.id}.jpg`;
   const add = (p: Product) => <button aria-pressed={list.includes(p.id)} onClick={() => toggle(p.id)}>{list.includes(p.id) ? "Shortlisted" : "Add to shortlist"}</button>;
+  const [shared, setShared] = useState("");
+  useEffect(() => { const p = tools && products.find(x => x.id === new URLSearchParams(location.search).get("p")); if (p) setOpen(p); }, [products, tools]);
+  async function share(p: Product) {
+    const url = `${location.origin}/products?p=${p.id}`;
+    try { if (navigator.share) await navigator.share({ title: p.name, url }); else { await navigator.clipboard.writeText(url); setShared("Link copied."); } } catch {}
+  }
   const step = (d: number) => { setShot(0); setOpen(products[(products.findIndex(p => p.id === open!.id) + d + products.length) % products.length]); };
   const found = products.filter(p => (cat === "All" || p.cat === cat) && (p.name + p.text).toLowerCase().includes(q.toLowerCase()));
   return (
@@ -28,12 +34,13 @@ export default function Products({ products, tools = true }: { products: Product
           </article>
         ))}
       </div>
-      {open && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setOpen(null)}>
+      {open && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => { setOpen(null); setShared(""); }}>
         <button onClick={() => setOpen(null)}>Close</button>
         <div className="ph"><img src={src(open, shot)} alt={open.name} /></div>
         {(open.photos?.length ?? 0) > 1 && <div className="thumbs">{open.photos!.map((u, i) => <button key={u} aria-label={`Photo ${i + 1}`} onClick={() => setShot(i)}><img src={u} alt="" /></button>)}</div>}
         <h2>{open.name}</h2><p>{open.text}</p>
-        <div className="row"><button onClick={() => step(-1)}>Previous</button><button onClick={() => step(1)}>Next</button>{add(open)}</div>
+        <div className="row"><button onClick={() => step(-1)}>Previous</button><button onClick={() => step(1)}>Next</button>{add(open)}<button onClick={() => share(open)}>Share</button></div>
+        <p role="status">{shared}</p>
       </dialog>}
     </>
   );

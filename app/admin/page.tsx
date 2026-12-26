@@ -12,6 +12,7 @@ const NOTES = ["We are preparing your quotation.","Please share your required qu
 const save = (name: string, text: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); };
 const modal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
 
+const age = (date: string) => Math.floor((Date.now() - Date.parse(date)) / 864e5) || 0;
 function Detail({ q, statuses, busy, update, remove }: { q: Enq; statuses: string[]; busy: boolean; update: (s: string, n: string) => void; remove: () => void }) {
   const [status, setStatus] = useState(q.status); const [note, setNote] = useState(q.note || "");
   const next = statuses[statuses.indexOf(q.status) + 1];
@@ -56,9 +57,18 @@ export default function Admin() {
     addEventListener("beforeunload", leave); addEventListener("keydown", key);
     return () => { removeEventListener("beforeunload", leave); removeEventListener("keydown", key); };
   });
+  // check for new enquiries every minute
+  const signedIn = !!data;
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = setInterval(async () => {
+      try { const r = await call("adminGet"); setEnq(old => { const n = (r.enquiries as Enq[]).filter(q => !old.some(o => o.ref === q.ref)).length; if (n) setToast(`${n} new enquiry received.`); return r.enquiries; }); } catch {}
+    }, 60000);
+    return () => clearInterval(t);
+  }, [signedIn]);
   const feedback: ReactNode = <>{busy && <div className="progress" role="progressbar" aria-label="Working" />}{toast && <div className="toast" role="status">{toast}</div>}</>;
 
-  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya's Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
+  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
 
   const products = data.products ?? [];
   const change = (patch: Content) => { setData(d => ({ ...d, ...patch })); setDirty(true); };
@@ -80,22 +90,25 @@ export default function Admin() {
   const search = <input type="search" placeholder={"Search " + tab.toLowerCase()} aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />;
 
   return <div className="shell">{feedback}
-    <nav className="side"><b>Ramya's Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<button className="out" onClick={() => location.reload()}>Sign out</button></nav>
+    <nav className="side"><b>Ramya Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<button className="out" onClick={() => location.reload()}>Sign out</button></nav>
     <div>
       <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button></header>
       <main className="page" key={tab}>
         {tab === "Dashboard" && <>
           <div className="kpis">{([[waiting,"Waiting for review","Enquiries","Received"],[enq.length,"Recent enquiries","Enquiries","All"],[products.filter(p => !p.hidden).length,"Live products","Products","All"],[noPhoto,"Products without photos","Products","All"]] as const).map(([n, label, t, f]) => <button key={label} onClick={() => go(t, f)}><b>{n}</b>{label}</button>)}</div>
           <div className="card"><h2>Pipeline</h2><div className="row">{statuses.map(s => <button key={s} onClick={() => go("Enquiries", s)}>{s} <span className="badge">{enq.filter(q => q.status === s).length}</span></button>)}</div></div>
+          <div className="kpis">{([["Most requested products", products.map(p => [p.name, enq.filter(q => q.msg.includes(p.name)).length] as const)], ["Top countries", [...new Set(enq.map(q => q.country.trim()).filter(Boolean))].map(c => [c, enq.filter(q => q.country.trim() === c).length] as const)]] as const).map(([title, rows]) => <div className="card" key={title}><h2>{title}</h2>{[...rows].filter(r => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => <div key={n}>{n} <b className="badge">{v}</b><div className="meter" style={{ width: `${(v / enq.length) * 100}%` }} /></div>)}{!rows.some(r => r[1]) && <p className="muted">No data yet.</p>}</div>)}</div>
           <div className="card"><h2>Latest enquiries</h2><div className="items">{enq.slice(0, 5).map(q => <button className="item" key={q.ref} onClick={() => { go("Enquiries"); setPicked(q.ref); }}>{q.name} <span className="chip">{q.status}</span><small>{q.ref} · {q.date} · {q.country}</small></button>)}{!enq.length && <p className="muted">No enquiries yet.</p>}</div></div>
         </>}
         {tab === "Enquiries" && <>
           <div className="row bar">{search}<button onClick={csv}>Export CSV</button></div>
           <div className="row bar">{["All", ...statuses].map(s => <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s} ({s === "All" ? enq.length : enq.filter(q => q.status === s).length})</button>)}</div>
-          {current ? <div className="inbox"><div className="items">{shown.map(q => <button className="item" key={q.ref} aria-current={q.ref === current.ref} onClick={() => setPicked(q.ref)}>{q.name} <span className="chip">{q.status}</span><small>{q.ref} · {q.date}</small></button>)}</div>
-            <Detail key={current.ref + current.status} q={current} statuses={statuses} busy={busy}
+          {current ? <div className="inbox"><div className="items">{shown.map(q => <button className="item" key={q.ref} aria-current={q.ref === current.ref} onClick={() => setPicked(q.ref)}>{q.name} <span className="chip">{q.status}</span><small>{q.ref} · {q.date}{q.status === "Received" && age(q.date) > 1 ? ` · waiting ${age(q.date)} days` : ""}</small></button>)}</div>
+            <div><Detail key={current.ref + current.status} q={current} statuses={statuses} busy={busy}
               update={(status, note) => run(async () => { const r = await call("setStatus", { ref: current.ref, status, note }); setEnq(a => a.map(x => x.ref === current.ref ? { ...x, status, note } : x)); setPicked(current.ref); if (filter !== "All") setFilter(status); return r.emailed ? "Saved and customer emailed." : "Saved. No email sent."; })}
-              remove={() => setAsk({ text: `Delete enquiry ${current.ref}? It moves to the Deleted tab of your sheet.`, yes: () => run(async () => { await call("trash", { ref: current.ref }); setEnq(a => a.filter(x => x.ref !== current.ref)); return "Enquiry deleted."; }) })} /></div> : <p className="card">No matching enquiries.</p>}
+              remove={() => setAsk({ text: `Delete enquiry ${current.ref}? It moves to the Deleted tab of your sheet.`, yes: () => run(async () => { await call("trash", { ref: current.ref }); setEnq(a => a.filter(x => x.ref !== current.ref)); return "Enquiry deleted."; }) })} />
+              {enq.some(q => q.ref !== current.ref && q.email === current.email) && <div className="card"><h2>Earlier from this customer</h2><div className="items">{enq.filter(q => q.ref !== current.ref && q.email === current.email).map(q => <button className="item" key={q.ref} onClick={() => { setFilter("All"); setQuery(""); setPicked(q.ref); }}>{q.ref} <span className="chip">{q.status}</span><small>{q.date}</small></button>)}</div></div>}
+            </div></div> : <p className="card">No matching enquiries.</p>}
         </>}
         {tab === "Products" && <>
           <div className="row bar">{search}<button className="main" onClick={() => create()}>Add product</button></div>

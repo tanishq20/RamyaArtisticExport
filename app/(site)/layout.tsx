@@ -12,6 +12,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <body>
         <Header hidden={hidden} />
         <main>{banner && <p style={{ textAlign: "center", padding: 10 }}>{banner}</p>}{children}</main>
+        <a className="wa" href={"https://wa.me/919891418062?text=" + encodeURIComponent("Hello, I have a question about your products.")} target="_blank" rel="noopener">WhatsApp us</a>
         <footer>
           <div className="cta"><h2>Have a requirement in mind?</h2><a className="btn" href="/contact">Request a quote</a></div>
           <div className="cols">

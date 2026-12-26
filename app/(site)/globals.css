@@ -76,3 +76,5 @@ header .btn{display:inline-flex;align-items:center}
 .count{margin:6px 0 0;color:var(--mute)}.more{margin-top:18px}
 .spin{display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-3px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .loader{display:flex;justify-content:center;align-items:center;gap:6px;padding:48px}.loader .spin{width:44px;height:44px;border-width:5px;color:var(--accent)}@keyframes spin{to{transform:rotate(1turn)}}
+.wa{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:4;background:#146c43;color:#fff;border-radius:30px;padding:12px 18px;font-weight:700;text-decoration:none;box-shadow:0 6px 18px #0005}.legal{padding-bottom:84px}
+.steps{list-style:none;padding:0;margin:14px 0}.steps li{padding:6px 0 6px 18px;border-left:3px solid #ffffff44;opacity:.65}.steps li.done{border-color:var(--gold);opacity:1}.steps li[aria-current]{font-weight:700;color:var(--gold)}

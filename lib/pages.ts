@@ -67,7 +67,7 @@ export const PAGES: Record<string, [string, string[][]]> = {
    ],
    [
     "Stored on your device",
-    "Your product shortlist is saved in your browser. Clearing browser data removes it."
+    "Your product shortlist, and your contact details after you send an enquiry, are saved in your browser. Clearing browser data removes it."
    ],
    [
     "Other services",
