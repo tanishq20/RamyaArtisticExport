@@ -1,10 +1,11 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import { API } from "@/lib/api";
+import Loader from "./Loader";
 import { useShortlist } from "./useShortlist";
 const FIELDS = [["name","Your name","text",80],["company","Company","text",100],["email","Email","email",120],["country","Country","text",60]] as const;
 export default function Enquiry({ names, shortlist = false }: { names: Record<string, string>; shortlist?: boolean }) {
-  const { list, toggle, clear } = useShortlist(); const [qty, setQty] = useState<Record<string, string>>({}); const [msg, setMsg] = useState("");
+  const { ready, list, toggle, clear } = useShortlist(); const [qty, setQty] = useState<Record<string, string>>({}); const [msg, setMsg] = useState("");
   const picked = list.filter(id => names[id]);
   useEffect(() => {
     setMsg(sessionStorage.getItem("ramya-note") || (shortlist ? "Please send me a quote for my shortlist." : ""));
@@ -34,11 +35,12 @@ export default function Enquiry({ names, shortlist = false }: { names: Record<st
       {!shortlist && picked.length > 0 && <p className="picked">Shortlisted: {picked.map(id => names[id]).join(", ")}. <a href="/shortlist">Edit shortlist</a></p>}
       <label>Requirement and quantities<textarea name="msg" value={msg} onChange={e => setMsg(e.target.value)} rows={6} maxLength={2500} required /></label>
       <input name="website" hidden tabIndex={-1} autoComplete="off" />
-      <div className="row"><button className="solid" disabled={busy}>Send enquiry</button><button value="wa">Send on WhatsApp</button><a href="/track">Track an earlier enquiry</a></div>
+      <div className="row"><button className="solid" disabled={busy}>{busy && <i className="spin" />}{busy ? "Sending..." : "Send enquiry"}</button><button value="wa">Send on WhatsApp</button><a className="btn" href="/track">Track an earlier enquiry</a></div>
       <p role="status">{status}</p>
     </form>
   );
   if (!shortlist) return form;
+  if (!ready) return <Loader />;
   if (!picked.length && !status) return <><p>Your shortlist is empty. Add products to request a quote.</p><a className="btn solid" href="/products">Browse products</a></>;
   return (
     <div className="split">
@@ -50,7 +52,7 @@ export default function Enquiry({ names, shortlist = false }: { names: Record<st
             <button type="button" onClick={() => toggle(id)}>Remove</button>
           </div>
         ))}
-        <p><a href="/products">Add more products</a></p>
+        <p className="more"><a className="btn" href="/products">Add more products</a></p>
       </div>
       {form}
     </div>
