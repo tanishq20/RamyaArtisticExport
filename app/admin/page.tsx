@@ -1,9 +1,10 @@
 "use client";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
+import QuoteForm from "@/components/QuoteForm";
 import { API } from "@/lib/api";
 import { MATERIALS, PAGES } from "@/lib/company";
 import { PAGES as INFO } from "@/lib/pages";
-import { PRODUCTS, type Content, type Product } from "@/lib/content";
+import { PRODUCTS, SPECS, type Content, type Product } from "@/lib/content";
 
 type Enq = Record<"ref"|"date"|"name"|"company"|"email"|"country"|"msg"|"status"|"note", string>;
 type Ask = { text: string; yes: () => void } | null;
@@ -45,6 +46,7 @@ export default function Admin() {
   const [tab, setTab] = useState(TABS[0]); const [busy, setBusy] = useState(false); const [toast, setToast] = useState("");
   const [query, setQuery] = useState(""); const [filter, setFilter] = useState("All"); const [picked, setPicked] = useState("");
   const [edit, setEdit] = useState(""); const [sel, setSel] = useState<string[]>([]); const [drag, setDrag] = useState("");
+  const [user, setUser] = useState(""); const [me, setMe] = useState({ role: "owner", name: "Owner" }); const [quoting, setQuoting] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [palette, setPalette] = useState(false); const [term, setTerm] = useState("");
   const [dirty, setDirty] = useState(false); const [ask, setAsk] = useState<Ask>(null);
@@ -52,13 +54,13 @@ export default function Admin() {
   // The browser keeps a temporary session token for this tab, never the password
   async function call(action: string, more = {}): Promise<any> {
     const token = sessionStorage.getItem(KEY);
-    const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ action, ...(token ? { token } : { pw }), ...more }) })).json();
+    const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ action, ...(token ? { token } : { user, pw }), ...more }) })).json();
     if (r.ok) { if (r.token) sessionStorage.setItem(KEY, r.token); return r; }
     if (token && String(r.error).startsWith("Session expired")) { sessionStorage.removeItem(KEY); if (pw) return call(action, more); if (!dirty) setData(null); }
     throw Error(r.error);
   }
   async function run(fn: () => Promise<string | void>) { setBusy(true); setToast(""); try { setToast((await fn()) || ""); } catch (e) { setToast((e as Error).message || "Could not connect."); } setBusy(false); }
-  const load = () => run(async () => { const r = await call("adminGet"); const c: Content = r.content;
+  const load = () => run(async () => { const r = await call("adminGet"); const c: Content = r.content; setMe({ role: r.role || "owner", name: r.user || "Owner" });
     if (!dirty) setData({ ...c, products: c.products ?? PRODUCTS, materials: c.materials?.length ? c.materials : MATERIALS, about: c.about?.length ? c.about : INFO.about[1], quality: c.quality?.length ? c.quality : INFO.quality[1] }); setEnq(r.enquiries); setStatuses(r.statuses); });
   const publish = () => run(async () => {
     const clean = { ...data! }; TABLES.forEach(([k]) => { clean[k] = clean[k]?.filter(r => r[0]?.trim()); });
@@ -93,7 +95,7 @@ export default function Admin() {
   const feedback: ReactNode = <>{busy && <div className="progress" role="progressbar" aria-label="Working" />}{toast && <div className="toast" role="status">{toast}</div>}</>;
 
   if (!data && restoring) return <div className="login"><div className="progress" /><p style={{ color: "#fff" }}>Opening your admin...</p></div>;
-  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya’s Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
+  if (!data) return <div className="login">{feedback}<form className="card" onSubmit={e => { e.preventDefault(); load(); }}><h1>Ramya’s Admin</h1><p className="muted">Manage your enquiries and website.</p><br /><label>Staff name (leave empty if you are the owner)<input value={user} onChange={e => setUser(e.target.value)} autoComplete="username" /></label><label>Password<input type="password" required autoFocus value={pw} onChange={e => setPw(e.target.value)} /></label><button className="main" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button></form></div>;
 
   const products = data.products ?? [];
   const change = (patch: Content) => { setData(d => ({ ...d, ...patch })); setDirty(true); };
@@ -107,7 +109,7 @@ export default function Admin() {
   const editing = products.find(p => p.id === edit);
   const waiting = enq.filter(q => q.status === "Received").length;
   const noPhoto = products.filter(p => !p.photos?.length).length;
-  const go = (t: string, f = "All") => { setTab(t); setFilter(f); setQuery(""); setSel([]); scrollTo(0, 0); };
+  const go = (t: string, f = "All") => { if (me.role !== "owner" && t !== "Dashboard" && t !== "Enquiries") return; setTab(t); setFilter(f); setQuery(""); setSel([]); scrollTo(0, 0); };
   const csv = () => { const keys = ["ref","date","name","company","email","country","status","note","msg"] as const; const cell = (v = "") => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`; save("enquiries.csv", "\ufeff" + [keys.map(k => cell(k)), ...shown.map(q => keys.map(k => cell(String(q[k] ?? ""))))].map(r => r.join(",")).join("\n")); };
   const upload = (p: Product, file?: File) => { if (!file?.type.startsWith("image/")) return; if ((p.photos?.length ?? 0) >= 4) { setToast("Remove a photo first."); return; }
     run(async () => { const bm = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; c.getContext("2d")!.drawImage(bm, 0, 0, c.width, c.height); const r = await call("upload", { image: c.toDataURL("image/jpeg", 0.82) }); setProduct(p.id, { photos: [...(p.photos ?? []), r.url] }); return "Photo added. Publish to show it."; }); };
@@ -119,18 +121,19 @@ export default function Admin() {
     ...enq.map(q => [`Enquiry ${q.ref} · ${q.name}`, () => { go("Enquiries"); setPicked(q.ref); }] as [string, () => void]),
     ...products.map(p => ["Edit " + p.name, () => { go("Products"); setEdit(p.id); }] as [string, () => void]),
   ];
-  const found = commands.filter(c => c[0].toLowerCase().includes(term.toLowerCase())).slice(0, 8);
+  const owner = me.role === "owner";
+  const found = commands.filter(c => (owner || !/^(Edit |Add product|Publish|Go to (Products|Content|Settings))/.test(c[0])) && c[0].toLowerCase().includes(term.toLowerCase())).slice(0, 8);
   const todo: [string, () => void][] = [
     ...(waiting ? [[`Review ${waiting} new ${waiting === 1 ? "enquiry" : "enquiries"}`, () => go("Enquiries", "Received")] as [string, () => void]] : []),
-    ...(noPhoto ? [[`Add photos to ${noPhoto} ${noPhoto === 1 ? "product" : "products"}`, () => go("Products")] as [string, () => void]] : []),
+    ...(noPhoto && me.role === "owner" ? [[`Add photos to ${noPhoto} ${noPhoto === 1 ? "product" : "products"}`, () => go("Products")] as [string, () => void]] : []),
     ...(dirty ? [["Publish your unsaved changes", publish] as [string, () => void]] : []),
   ];
   const search = <input type="search" placeholder={"Search " + tab.toLowerCase()} aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />;
 
   return <div className="shell">{feedback}
-    <nav className="side"><b>Ramya’s Admin</b>{TABS.map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[TABS.indexOf(t)]} /></svg>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<div className="account"><span className="avatar">R</span><div>Admin<small>● Signed in</small></div><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></div></nav>
+    <nav className="side"><b>Ramya’s Admin</b>{TABS.filter(t => me.role === "owner" || t === "Dashboard" || t === "Enquiries").map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[TABS.indexOf(t)]} /></svg>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<div className="account"><span className="avatar">{me.name[0].toUpperCase()}</span><div>{me.name}<small>● Signed in</small></div><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></div></nav>
     <div>
-      <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button onClick={() => { setTerm(""); setPalette(true); }}>Search (Ctrl K)</button><button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a><button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></header>
+      <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button onClick={() => { setTerm(""); setPalette(true); }}>Search (Ctrl K)</button><button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a>{me.role === "owner" && <button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button>}<button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></header>
       <main className="page" key={tab}>
         {tab === "Dashboard" && <>
           <div className="card"><h2>Needs your attention</h2><div className="items">{todo.map(([label, act]) => <button className="item" key={label} onClick={act}>{label} →</button>)}{!todo.length && <p className="muted">You are all caught up.</p>}</div></div>
@@ -143,7 +146,9 @@ export default function Admin() {
           <div className="row bar">{search}<button onClick={csv}>Export CSV</button></div>
           <div className="row bar">{["All", ...statuses].map(s => <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s} ({s === "All" ? enq.length : enq.filter(q => q.status === s).length})</button>)}</div>
           {current ? <div className="inbox"><div className="items">{shown.map(q => <button className="item" key={q.ref} aria-current={q.ref === current.ref} onClick={() => setPicked(q.ref)}>{q.name} <span className="chip">{q.status}</span><small>{q.ref} · {q.date}{q.status === "Received" && age(q.date) > 1 ? ` · waiting ${age(q.date)} days` : ""}</small></button>)}</div>
-            <div><Detail key={current.ref + current.status} q={current} statuses={statuses} busy={busy}
+            <div><button className="main bar" onClick={() => setQuoting(true)}>Create quotation</button>
+              {quoting && <QuoteForm key={current.ref} msg={current.msg} busy={busy} close={() => setQuoting(false)} send={quote => run(async () => { const r = await call("quote", { ref: current.ref, ...quote }); setEnq(a => a.map(x => x.ref === current.ref ? { ...x, status: "Quote sent" } : x)); setPicked(current.ref); if (filter !== "All") setFilter("Quote sent"); setQuoting(false); return `Quotation for ${r.total} emailed.`; })} />}
+              <Detail key={current.ref + current.status} q={current} statuses={statuses} busy={busy}
               update={(status, note) => run(async () => { const r = await call("setStatus", { ref: current.ref, status, note }); setEnq(a => a.map(x => x.ref === current.ref ? { ...x, status, note } : x)); setPicked(current.ref); if (filter !== "All") setFilter(status); return r.emailed ? "Saved and customer emailed." : "Saved. No email sent."; })}
               remove={() => setAsk({ text: `Delete enquiry ${current.ref}? It moves to the Deleted tab of your sheet.`, yes: () => run(async () => { await call("trash", { ref: current.ref }); setEnq(a => a.filter(x => x.ref !== current.ref)); return "Enquiry deleted."; }) })} />
               {enq.some(q => q.ref !== current.ref && q.email === current.email) && <div className="card"><h2>Earlier from this customer</h2><div className="items">{enq.filter(q => q.ref !== current.ref && q.email === current.email).map(q => <button className="item" key={q.ref} onClick={() => { setFilter("All"); setQuery(""); setPicked(q.ref); }}>{q.ref} <span className="chip">{q.status}</span><small>{q.date}</small></button>)}</div></div>}
@@ -178,6 +183,7 @@ export default function Admin() {
       <div className="row bar"><h2 style={{ marginRight: "auto" }}>Edit product</h2><button className="main" onClick={() => setEdit("")}>Done</button></div>
       {([["name","Name"],["cat","Category"]] as const).map(([k, l]) => <label key={k}>{l}<input value={editing[k]} onChange={e => setProduct(editing.id, { [k]: e.target.value })} /></label>)}
       <label>Description<textarea value={editing.text} onChange={e => setProduct(editing.id, { text: e.target.value })} /></label>
+      {SPECS.map(([k, l]) => <label key={k}>{l}<input placeholder="Leave empty to show On request" value={editing[k] ?? ""} onChange={e => setProduct(editing.id, { [k]: e.target.value })} /></label>)}
       <div className="row bar photos">{editing.photos?.map((u, i) => <div key={u}><img src={u} alt="" />{i ? <button onClick={() => setProduct(editing.id, { photos: [u, ...editing.photos!.filter(x => x !== u)] })}>Make main</button> : <span className="chip">Main</span>} <button aria-label="Remove photo" onClick={() => setProduct(editing.id, { photos: editing.photos!.filter(x => x !== u) })}>✕</button></div>)}</div>
       <label className="drop" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); upload(editing, e.dataTransfer.files[0]); }}>{busy ? "Uploading..." : "Drop a photo here, or tap to choose (up to 4)"}<input type="file" accept="image/*" disabled={busy} onChange={e => { upload(editing, e.target.files?.[0]); e.target.value = ""; }} /></label>
       {toast && <p role="status">{toast}</p>}
