@@ -9,7 +9,6 @@ const INTRO: Record<string, string> = {
   about: "Ramya Artistic Export Co is a handicraft export business based in Noida, Uttar Pradesh, led by owner Rajeev Ranjan. We bring the aura of India to buyers around the world.",
   infrastructure: "Our offices are in Noida, part of the Delhi NCR region.", quality: "Each order follows agreed checkpoints. Select a step to read more.",
   privacy: "How this website handles your information.", terms: "Using this website.", shipping: "Agreed for each order." };
-export const dynamicParams = false;
 export const generateStaticParams = () => Object.keys(PAGES).map(slug => ({ slug }));
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) { return { title: PAGES[(await params).slug]?.[0] }; }

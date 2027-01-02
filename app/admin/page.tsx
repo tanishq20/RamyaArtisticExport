@@ -109,6 +109,7 @@ export default function Admin() {
   const editing = products.find(p => p.id === edit);
   const waiting = enq.filter(q => q.status === "Received").length;
   const noPhoto = products.filter(p => !p.photos?.length).length;
+  const unspecified = products.filter(p => !p.hidden && !(p.material && p.size && p.moq && p.lead)).length;
   const go = (t: string, f = "All") => { if (me.role !== "owner" && t !== "Dashboard" && t !== "Enquiries") return; setTab(t); setFilter(f); setQuery(""); setSel([]); scrollTo(0, 0); };
   const csv = () => { const keys = ["ref","date","name","company","email","country","status","note","msg"] as const; const cell = (v = "") => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`; save("enquiries.csv", "\ufeff" + [keys.map(k => cell(k)), ...shown.map(q => keys.map(k => cell(String(q[k] ?? ""))))].map(r => r.join(",")).join("\n")); };
   const upload = (p: Product, file?: File) => { if (!file?.type.startsWith("image/")) return; if ((p.photos?.length ?? 0) >= 4) { setToast("Remove a photo first."); return; }
@@ -126,6 +127,8 @@ export default function Admin() {
   const todo: [string, () => void][] = [
     ...(waiting ? [[`Review ${waiting} new ${waiting === 1 ? "enquiry" : "enquiries"}`, () => go("Enquiries", "Received")] as [string, () => void]] : []),
     ...(noPhoto && me.role === "owner" ? [[`Add photos to ${noPhoto} ${noPhoto === 1 ? "product" : "products"}`, () => go("Products")] as [string, () => void]] : []),
+    ...(unspecified && me.role === "owner" ? [[`Launch: add specifications to ${unspecified} products`, () => go("Products")] as [string, () => void]] : []),
+    ...(!data.company?.some(r => r[1]) && me.role === "owner" ? [["Launch: add GSTIN, IEC and other company details", () => go("Content")] as [string, () => void]] : []),
     ...(dirty ? [["Publish your unsaved changes", publish] as [string, () => void]] : []),
   ];
   const search = <input type="search" placeholder={"Search " + tab.toLowerCase()} aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />;

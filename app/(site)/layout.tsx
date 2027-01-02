@@ -3,9 +3,10 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import Fonts from "@/components/Fonts";
 import { COMPANY, PAGES, whatsapp } from "@/lib/company";
+import { SITE } from "@/lib/site";
 import Header from "@/components/Header";
 import { getContent } from "@/lib/content";
-export const metadata: Metadata = { title: { default: "Ramya Artistic Export Co", template: "%s | Ramya Artistic Export Co" }, description: "Indian handicrafts for importers, retailers and designers, from Noida." };
+export const metadata: Metadata = { metadataBase: new URL(SITE), alternates: { canonical: "./" }, openGraph: { siteName: "Ramya Artistic Export Co", type: "website" }, twitter: { card: "summary_large_image" }, title: { default: "Ramya Artistic Export Co", template: "%s | Ramya Artistic Export Co" }, description: "Indian handicrafts for importers, retailers and designers, from Noida." };
 export const viewport: Viewport = { themeColor: "#064558", viewportFit: "cover" };
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const { banner, hiddenPages: hidden = [] } = await getContent();
@@ -13,6 +14,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html lang="en">
       <Fonts />
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: COMPANY.name, url: SITE, logo: SITE + "/logo.png", email: COMPANY.email, telephone: COMPANY.tel, address: { "@type": "PostalAddress", streetAddress: "E-58, 1st Floor, Sector 8", addressLocality: "Noida", postalCode: "201301", addressCountry: "IN" } }) }} />
         <Header hidden={hidden} />
         <main>{banner && <p style={{ textAlign: "center", padding: 10 }}>{banner}</p>}{children}</main>
         <a className="wa" href={whatsapp("Hello, I have a question about your products.")} target="_blank" rel="noopener">WhatsApp us</a>
