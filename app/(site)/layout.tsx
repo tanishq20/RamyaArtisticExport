@@ -1,5 +1,6 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import Fonts from "@/components/Fonts";
 import { COMPANY, PAGES, whatsapp } from "@/lib/company";
 import Header from "@/components/Header";
@@ -15,6 +16,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <Header hidden={hidden} />
         <main>{banner && <p style={{ textAlign: "center", padding: 10 }}>{banner}</p>}{children}</main>
         <a className="wa" href={whatsapp("Hello, I have a question about your products.")} target="_blank" rel="noopener">WhatsApp us</a>
+        <Analytics />
         <footer>
           <div className="cta"><h2>Have a requirement in mind?</h2><a className="btn" href="/contact">Request a quote</a></div>
           <div className="cols">

@@ -71,7 +71,7 @@ export const PAGES: Record<string, [string, string[][]]> = {
    ],
    [
     "Other services",
-    "WhatsApp, your email provider, Google Fonts, Google Maps and our web host apply their own policies."
+    "We count page visits with Vercel Web Analytics. WhatsApp, your email provider, Google Fonts, Google Maps and our web host apply their own policies."
    ],
    [
     "Your choices",

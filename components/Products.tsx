@@ -10,7 +10,7 @@ export default function Products({ products, tools = true }: { products: Product
   const [shared, setShared] = useState("");
   useEffect(() => { const p = tools && products.find(x => x.id === new URLSearchParams(location.search).get("p")); if (p) setOpen(p); }, [products, tools]);
   async function share(p: Product) {
-    const url = `${location.origin}/products?p=${p.id}`;
+    const url = `${location.origin}/products/${p.id}`;
     try { if (navigator.share) await navigator.share({ title: p.name, url }); else { await navigator.clipboard.writeText(url); setShared("Link copied."); } } catch {}
   }
   const step = (d: number) => { setShot(0); setOpen(products[(products.findIndex(p => p.id === open!.id) + d + products.length) % products.length]); };
@@ -29,7 +29,7 @@ export default function Products({ products, tools = true }: { products: Product
         {found.map(p => (
           <article className="card" key={p.id}>
             <button className="ph" aria-label={"View " + p.name} onClick={() => { setShot(0); setOpen(p); }}><img src={src(p)} alt={p.name} /></button>
-            <h3>{p.name}<span className="tag">{p.cat}</span></h3><p>{p.text}</p>
+            <h3><a href={`/products/${p.id}`}>{p.name}</a><span className="tag">{p.cat}</span></h3><p>{p.text}</p>
             {add(p)}
           </article>
         ))}
@@ -39,7 +39,7 @@ export default function Products({ products, tools = true }: { products: Product
         <div className="ph"><img src={src(open, shot)} alt={open.name} /></div>
         {(open.photos?.length ?? 0) > 1 && <div className="thumbs">{open.photos!.map((u, i) => <button key={u} aria-label={`Photo ${i + 1}`} onClick={() => setShot(i)}><img src={u} alt="" /></button>)}</div>}
         <h2>{open.name}</h2><p>{open.text}</p>
-        <div className="row"><button onClick={() => step(-1)}>Previous</button><button onClick={() => step(1)}>Next</button>{add(open)}<button onClick={() => share(open)}>Share</button></div>
+        <div className="row"><button onClick={() => step(-1)}>Previous</button><button onClick={() => step(1)}>Next</button>{add(open)}<button onClick={() => share(open)}>Share</button><a className="btn" href={`/products/${open.id}`}>Full details</a></div>
         <p role="status">{shared}</p>
       </dialog>}
     </>

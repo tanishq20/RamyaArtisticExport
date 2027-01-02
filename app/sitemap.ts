@@ -1,2 +1,6 @@
 import { SITE } from "@/lib/site";
-export default function sitemap() { return ["", "about", "products", "custom", "infrastructure", "quality", "fairs", "buyers", "contact"].map(p => ({ url: `${SITE}/${p}` })); }
+import { getContent } from "@/lib/content";
+export default async function sitemap() {
+  const { products } = await getContent();
+  return ["", "about", "products", "catalogue", "custom", "infrastructure", "quality", "fairs", "buyers", "contact", ...products.map(p => "products/" + p.id)].map(p => ({ url: `${SITE}/${p}` }));
+}

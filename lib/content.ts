@@ -1,5 +1,6 @@
 import { API } from "./api";
-export type Product = { id: string; name: string; cat: string; text: string; photos?: string[]; hidden?: boolean };
+export type Product = { id: string; name: string; cat: string; text: string; photos?: string[]; hidden?: boolean; material?: string; size?: string; moq?: string; lead?: string };
+export const SPECS = [["material","Material"],["size","Size"],["moq","Minimum order"],["lead","Lead time"]] as const;
 export type Content = { banner?: string; heroTitle?: string; heroText?: string; products?: Product[]; about?: string[][]; quality?: string[][]; fairs?: string[][]; countries?: string[]; company?: string[][]; materials?: string[]; hiddenPages?: string[] };
 export const PRODUCTS: Product[] = [
   ["brass","Brass décor","Metal","Lamps, urlis, bowls and figurines."],["wood","Carved wood","Wood","Boxes, trays, panels and accent pieces."],
