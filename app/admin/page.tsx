@@ -2,6 +2,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import QuoteForm from "@/components/QuoteForm";
 import { API } from "@/lib/api";
+import { diff } from "@/lib/diff";
 import { MATERIALS, PAGES } from "@/lib/company";
 import { PAGES as INFO } from "@/lib/pages";
 import { PRODUCTS, SPECS, type Content, type Product } from "@/lib/content";
@@ -47,6 +48,7 @@ export default function Admin() {
   const [query, setQuery] = useState(""); const [filter, setFilter] = useState("All"); const [picked, setPicked] = useState("");
   const [edit, setEdit] = useState(""); const [sel, setSel] = useState<string[]>([]); const [drag, setDrag] = useState("");
   const [user, setUser] = useState(""); const [me, setMe] = useState({ role: "owner", name: "Owner" }); const [quoting, setQuoting] = useState(false);
+  const [base, setBase] = useState<Content>({}); const [review, setReview] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [palette, setPalette] = useState(false); const [term, setTerm] = useState("");
   const [dirty, setDirty] = useState(false); const [ask, setAsk] = useState<Ask>(null);
@@ -60,11 +62,13 @@ export default function Admin() {
     throw Error(r.error);
   }
   async function run(fn: () => Promise<string | void>) { setBusy(true); setToast(""); try { setToast((await fn()) || ""); } catch (e) { setToast((e as Error).message || "Could not connect."); } setBusy(false); }
+  const keep = (c: Content) => { setData(c); setBase(c); };
   const load = () => run(async () => { const r = await call("adminGet"); const c: Content = r.content; setMe({ role: r.role || "owner", name: r.user || "Owner" });
-    if (!dirty) setData({ ...c, products: c.products ?? PRODUCTS, materials: c.materials?.length ? c.materials : MATERIALS, about: c.about?.length ? c.about : INFO.about[1], quality: c.quality?.length ? c.quality : INFO.quality[1] }); setEnq(r.enquiries); setStatuses(r.statuses); });
-  const publish = () => run(async () => {
+    if (!dirty) keep({ ...c, products: c.products ?? PRODUCTS, materials: c.materials?.length ? c.materials : MATERIALS, about: c.about?.length ? c.about : INFO.about[1], quality: c.quality?.length ? c.quality : INFO.quality[1] }); setEnq(r.enquiries); setStatuses(r.statuses); });
+  const publish = () => setReview(true);
+  const send = () => run(async () => {
     const clean = { ...data! }; TABLES.forEach(([k]) => { clean[k] = clean[k]?.filter(r => r[0]?.trim()); });
-    await call("save", { content: clean }); setDirty(false); return "Published. The website updates in about a minute.";
+    await call("save", { content: clean }); setBase(clean); setData(clean); setDirty(false); return "Published. The website updates in about a minute.";
   });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 5000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
@@ -92,6 +96,7 @@ export default function Admin() {
     }, 60000);
     return () => clearInterval(t);
   }, [signedIn]);
+  const changes = data && dirty ? diff(base, data) : [];
   const feedback: ReactNode = <>{busy && <div className="progress" role="progressbar" aria-label="Working" />}{toast && <div className="toast" role="status">{toast}</div>}</>;
 
   if (!data && restoring) return <div className="login"><div className="progress" /><p style={{ color: "#fff" }}>Opening your admin...</p></div>;
@@ -136,7 +141,7 @@ export default function Admin() {
   return <div className="shell">{feedback}
     <nav className="side"><b>Ramya’s Admin</b>{TABS.filter(t => me.role === "owner" || t === "Dashboard" || t === "Enquiries").map(t => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[TABS.indexOf(t)]} /></svg>{t}{t === "Enquiries" && waiting > 0 && <span className="badge">{waiting}</span>}</button>)}<div className="account"><span className="avatar">{me.name[0].toUpperCase()}</span><div>{me.name}<small>● Signed in</small></div><button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></div></nav>
     <div>
-      <header className="top"><h1>{tab}</h1>{dirty && <span className="badge">Unsaved changes</span>}<button onClick={() => { setTerm(""); setPalette(true); }}>Search (Ctrl K)</button><button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a>{me.role === "owner" && <button className="main" disabled={!dirty || busy} onClick={publish}>Publish</button>}<button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></header>
+      <header className="top"><h1>{tab}</h1>{changes.length > 0 && <button onClick={publish}>Review changes <span className="badge">{changes.length}</span></button>}<button onClick={() => { setTerm(""); setPalette(true); }}>Search (Ctrl K)</button><button disabled={busy} onClick={load}>Refresh</button><a className="btn" href="/" target="_blank">View site</a>{me.role === "owner" && <button className="main" disabled={!changes.length || busy} onClick={publish}>Publish</button>}<button className="power" aria-label="Sign out" title="Sign out" onClick={signOut}>{POWER}</button></header>
       <main className="page" key={tab}>
         {tab === "Dashboard" && <>
           <div className="card"><h2>Needs your attention</h2><div className="items">{todo.map(([label, act]) => <button className="item" key={label} onClick={act}>{label} →</button>)}{!todo.length && <p className="muted">You are all caught up.</p>}</div></div>
@@ -194,6 +199,12 @@ export default function Admin() {
     {palette && <dialog className="palette" ref={modal} onClose={() => setPalette(false)}>
       <form onSubmit={e => { e.preventDefault(); setPalette(false); found[0]?.[1](); }}><input autoFocus aria-label="Search commands" placeholder="Search pages, products, enquiries..." value={term} onChange={e => setTerm(e.target.value)} /></form>
       <div className="items">{found.map(([label, act]) => <button className="item" key={label} onClick={() => { setPalette(false); act(); }}>{label}</button>)}</div>
+    </dialog>}
+    {review && <dialog className="review" ref={modal} onClose={() => setReview(false)}>
+      <h2>Changes to publish ({changes.length})</h2>
+      {[...new Set(changes.map(c => c.area))].map(area => <div key={area}><h3>{area}</h3><ul>{changes.filter(c => c.area === area).map((c, i) => <li key={i}>{c.text}</li>)}</ul></div>)}
+      {!changes.length && <p className="muted">Nothing differs from what is published.</p>}
+      <div className="row actions"><button className="main" disabled={!changes.length || busy} onClick={() => { setReview(false); send(); }}>Publish now</button><button onClick={() => setReview(false)}>Keep editing</button><button className="red" disabled={!changes.length} onClick={() => { setReview(false); setAsk({ text: "Discard all unpublished changes?", yes: () => { setData(base); setDirty(false); } }); }}>Discard all</button></div>
     </dialog>}
     {ask && <dialog className="ask" ref={modal} onClose={() => setAsk(null)}><p className="bar">{ask.text}</p><div className="row"><button className="main" onClick={() => { ask.yes(); setAsk(null); }}>Confirm</button><button onClick={() => setAsk(null)}>Cancel</button></div></dialog>}
   </div>;

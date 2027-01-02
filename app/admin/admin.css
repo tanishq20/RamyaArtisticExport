@@ -40,3 +40,4 @@ h1,h2{font-family:var(--display);font-weight:400}.card,.kpis button{box-shadow:0
 .power svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.top .power{display:none}
 @media(max-width:760px){.account{display:none}.top .power{display:inline-flex}}
 .side .account button{justify-content:center;gap:0}
+.review{margin:auto;width:min(94%,560px);max-height:85vh;border-radius:16px}.review h3{margin:14px 0 4px;font-size:14px}.review ul{padding-left:18px;color:var(--ink)}.review li{padding:3px 0}.review .actions{position:sticky;bottom:-22px;background:var(--card);padding:12px 0;margin-top:12px}
