@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Band from "@/components/Band";
+import Gallery from "@/components/Gallery";
 import AddButton from "@/components/AddButton";
 import { SPECS } from "@/lib/content";
 import { guard } from "@/lib/guard";
@@ -14,7 +15,7 @@ export default async function Page({ params }: Props) {
     <Band title={p.name} text={p.cat}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       <div className="detail">
-        <div><img src={photos[0]} alt={p.name} /><div className="shots">{photos.slice(1).map(u => <a key={u} href={u} target="_blank" rel="noopener"><img src={u} alt={p.name} /></a>)}</div></div>
+        <Gallery photos={photos} name={p.name} />
         <div><p>{p.text}</p><table className="spec"><tbody>{SPECS.map(([k, l]) => <tr key={k}><th>{l}</th><td>{p[k] || "On request"}</td></tr>)}</tbody></table>
           <div className="row"><AddButton id={p.id} /><a className="btn solid" href="/shortlist">Request a quote</a><a className="btn" href="/products">All products</a></div></div>
       </div>
