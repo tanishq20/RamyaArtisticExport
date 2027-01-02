@@ -41,3 +41,5 @@ h1,h2{font-family:var(--display);font-weight:400}.card,.kpis button{box-shadow:0
 @media(max-width:760px){.account{display:none}.top .power{display:inline-flex}}
 .side .account button{justify-content:center;gap:0}
 .review{margin:auto;width:min(94%,560px);max-height:85vh;border-radius:16px}.review h3{margin:14px 0 4px;font-size:14px}.review ul{padding-left:18px;color:var(--ink)}.review li{padding:3px 0}.review .actions{position:sticky;bottom:-22px;background:var(--card);padding:12px 0;margin-top:12px}
+label.btn{margin:0}.sheet-wrap{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--line);border-radius:14px}.grid-table{border-collapse:collapse;min-width:1100px;width:100%}.grid-table th,.grid-table td{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.grid-table th{position:sticky;top:0;background:var(--card)}.grid-table img{width:44px;height:44px;object-fit:cover;border-radius:8px}.grid-table td input:not([type=checkbox]){min-width:120px;padding:7px}.grid-table td:last-child{font-size:12px;color:var(--mute);min-width:150px}
+.grid-table th{white-space:nowrap}

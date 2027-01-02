@@ -2,6 +2,10 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import QuoteForm from "@/components/QuoteForm";
 import { API } from "@/lib/api";
+import BulkTable from "@/components/BulkTable";
+import { toJpeg } from "@/lib/image";
+import { parseCsv, toCsv } from "@/lib/csv";
+import { COLUMNS, importRows, newId } from "@/lib/products";
 import { diff } from "@/lib/diff";
 import { MATERIALS, PAGES } from "@/lib/company";
 import { PAGES as INFO } from "@/lib/pages";
@@ -49,6 +53,7 @@ export default function Admin() {
   const [edit, setEdit] = useState(""); const [sel, setSel] = useState<string[]>([]); const [drag, setDrag] = useState("");
   const [user, setUser] = useState(""); const [me, setMe] = useState({ role: "owner", name: "Owner" }); const [quoting, setQuoting] = useState(false);
   const [base, setBase] = useState<Content>({}); const [review, setReview] = useState(false);
+  const [table, setTable] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const [palette, setPalette] = useState(false); const [term, setTerm] = useState("");
   const [dirty, setDirty] = useState(false); const [ask, setAsk] = useState<Ask>(null);
@@ -116,9 +121,23 @@ export default function Admin() {
   const noPhoto = products.filter(p => !p.photos?.length).length;
   const unspecified = products.filter(p => !p.hidden && !(p.material && p.size && p.moq && p.lead)).length;
   const go = (t: string, f = "All") => { if (me.role !== "owner" && t !== "Dashboard" && t !== "Enquiries") return; setTab(t); setFilter(f); setQuery(""); setSel([]); scrollTo(0, 0); };
-  const csv = () => { const keys = ["ref","date","name","company","email","country","status","note","msg"] as const; const cell = (v = "") => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`; save("enquiries.csv", "\ufeff" + [keys.map(k => cell(k)), ...shown.map(q => keys.map(k => cell(String(q[k] ?? ""))))].map(r => r.join(",")).join("\n")); };
+  const csv = () => { const keys = ["ref","date","name","company","email","country","status","note","msg"] as const; save("enquiries.csv", toCsv([[...keys], ...shown.map(q => keys.map(k => String(q[k] ?? "")))])); };
+  const bulkUpload = (files: File[]) => run(async () => {
+    let done = 0; const failed: string[] = [];
+    for (const [n, file] of files.entries()) {
+      setToast(`Uploading photo ${n + 1} of ${files.length}...`);
+      try {
+        const r = await call("upload", { image: await toJpeg(file) });
+        const p: Product = { id: newId(), name: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), cat: "Other", text: "", photos: [r.url], hidden: true };
+        setData(d => ({ ...d, products: [p, ...(d?.products ?? [])] })); setDirty(true); done++;
+      } catch { failed.push(file.name); }
+    }
+    setTable(true);
+    return `${done} draft products added. Fill in details, then publish.` + (failed.length ? ` Failed: ${failed.join(", ")}` : "");
+  });
+  const importCsv = (file: File) => run(async () => { const r = importRows(products, parseCsv(await file.text())); setProducts(r.list); setTable(true); return `${r.added} added, ${r.updated} updated. Review before publishing.`; });
   const upload = (p: Product, file?: File) => { if (!file?.type.startsWith("image/")) return; if ((p.photos?.length ?? 0) >= 4) { setToast("Remove a photo first."); return; }
-    run(async () => { const bm = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; c.getContext("2d")!.drawImage(bm, 0, 0, c.width, c.height); const r = await call("upload", { image: c.toDataURL("image/jpeg", 0.82) }); setProduct(p.id, { photos: [...(p.photos ?? []), r.url] }); return "Photo added. Publish to show it."; }); };
+    run(async () => { const r = await call("upload", { image: await toJpeg(file) }); setProduct(p.id, { photos: [...(p.photos ?? []), r.url] }); return "Photo added. Publish to show it."; }); };
   const bulk = (hidden: boolean) => { setProducts(products.map(p => sel.includes(p.id) ? { ...p, hidden } : p)); setSel([]); };
   const commands: [string, () => void][] = [
     ...TABS.map(t => ["Go to " + t, () => go(t)] as [string, () => void]),
@@ -163,8 +182,13 @@ export default function Admin() {
             </div></div> : <p className="card">No matching enquiries.</p>}
         </>}
         {tab === "Products" && <>
-          <div className="row bar">{search}<button className="main" onClick={() => create()}>Add product</button></div>
+          <div className="row bar">{search}<button className="main" onClick={() => create()}>Add product</button>
+            <label className="btn">Upload many photos<input hidden type="file" accept="image/*" multiple disabled={busy} onChange={e => { bulkUpload([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
+            <label className="btn">Import CSV<input hidden type="file" accept=".csv" onChange={e => { const f = e.target.files?.[0]; if (f) importCsv(f); e.target.value = ""; }} /></label>
+            <button onClick={() => save("products.csv", toCsv([COLUMNS.map(c => c[1]), ...products.map(p => COLUMNS.map(c => p[c[0]] ?? ""))]))}>Download CSV</button>
+            <button aria-pressed={table} onClick={() => setTable(!table)}>Table view</button></div>
           {sel.length > 0 && <div className="row card"><b>{sel.length} selected</b><button onClick={() => bulk(false)}>Show</button><button onClick={() => bulk(true)}>Hide</button><button className="red" onClick={() => setAsk({ text: `Delete ${sel.length} products?`, yes: () => { setProducts(products.filter(p => !sel.includes(p.id))); setSel([]); } })}>Delete</button><button onClick={() => setSel([])}>Clear</button></div>}
+          {table ? <BulkTable products={products} shown={products.filter(p => match(p.name + p.cat))} set={setProducts} /> : <>
           <p className="muted bar">Drag to reorder, or use the Up button on a phone.</p>
           <div className="table">{products.map((p, i) => match(p.name + p.cat) && <div className="card prod" key={p.id} draggable onDragStart={e => { e.dataTransfer.setData("text", p.id); setDrag(p.id); }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(drag, p.id); setDrag(""); }}>
             <input type="checkbox" aria-label={"Select " + p.name} checked={sel.includes(p.id)} onChange={e => setSel(e.target.checked ? [...sel, p.id] : sel.filter(x => x !== p.id))} />
@@ -172,6 +196,7 @@ export default function Admin() {
             <div><h3>{p.name}</h3><span className="muted">{p.cat} · {p.photos?.length ?? 0} photos</span></div>
             <div className="row"><button aria-pressed={!p.hidden} onClick={() => setProduct(p.id, { hidden: !p.hidden })}>{p.hidden ? "Hidden" : "Live"}</button><button onClick={() => setEdit(p.id)}>Edit</button><button onClick={() => create(p)}>Copy</button><button disabled={!i} onClick={() => move(p.id, products[i - 1].id)}>Up</button></div>
           </div>)}</div>
+          </>}
         </>}
         {tab === "Content" && <>
           <div className="card"><h2>Home page</h2>{([["banner","Announcement bar"],["heroTitle","Headline (empty keeps the standard one)"],["heroText","Intro text"]] as const).map(([k, l]) => <label key={k}>{l}<input value={data[k] ?? ""} onChange={e => change({ [k]: e.target.value })} /></label>)}</div>
